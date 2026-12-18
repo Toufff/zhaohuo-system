@@ -66,7 +66,7 @@ internal sealed class RoundSkip(ManualLogSource log, Func<bool> actionMenu, Func
 
     private bool Available(MonoBehaviour now)
     {
-        if (Time.timeScale == 0f) return false;
+        if (Time.timeScale == 0f || !MissionCheck<MissionManagerData>.Available) return false;
         if (now is FreeManager free)
         {
             if (free.IsProcessing || R.Field(free, "_menuOpen") is true || R.Field(free, "_statOpen") is true || R.Field(free, "_saveOpen") is true) return false;
@@ -127,7 +127,7 @@ internal sealed class RoundSkip(ManualLogSource log, Func<bool> actionMenu, Func
         {
             // Set, not spent: 「本旬行动点无限」 holds back spending, and the points still have to go down here.
             stats.Stats.Set(GameStatType.行動次數, value);
-            missions.UpdateCheckMissions();
+            MissionCheck<MissionManagerData>.Run(missions, fromLoad: false);
             bool due = missions.HasAnyMissionTrigger();
             if (!due && (menu == null || string.Equals(stats.CurrentStoryScript, menu, StringComparison.OrdinalIgnoreCase))) continue;
             log.LogInfo($"ROUND_SKIP {where} left={left} time={start} stopped={value} story={stats.CurrentStoryScript}");

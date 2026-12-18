@@ -33,7 +33,7 @@ The in-game panel is available in Simplified Chinese, Traditional Chinese, Korea
 
 - **Skip the rest of a period**: on the free-action map, and in the free phase's story menus for choosing where to go, a 跳过本旬 (skip this period) button sits to the right of the date. Click it once and it asks 确定吗？ (are you sure?); click again to give up the actions left in this ten-day period and move on to the next. It is hidden while a main-story event is waiting for you at a location. Skipping checks after each action point and stops for any story that comes due on the way. In free-action stretches that take place inside the story (such as the nights at the old temple on Yunshang's route), skipping returns to that menu instead of the Tang clan map; the button is hidden when a choice would advance the main story.
 
-- **Unlimited actions for a period**: next to 跳过本旬 right of the date, 本旬行动点无限 (unlimited action points this period) stops action points from being spent until the next ten-day period. Turn off 显示本旬按钮 (show period buttons) on the 设置 (Settings) tab to hide both buttons beside the date.
+- **Unlimited actions for a period**: next to 跳过本旬 right of the date, 本旬行动点无限 (unlimited action points this period) stops action points from being spent until the next ten-day period, a load or a jump from Story Review. Turn off 显示本旬按钮 (show period buttons) on the 设置 (Settings) tab to hide both buttons beside the date.
 
 - **Values**: edit attributes, character affection, sect relations and story flags directly. Each value on the 数值 (Values) tab has a lock button: lock it for this session (until the game restarts) or always (kept across saves and restarts). A locked value can't be changed by the story, items or fights; editing it in the panel still works. Weapon and poison development levels can be edited too.
 
@@ -83,9 +83,9 @@ The in-game panel is available in Simplified Chinese, Traditional Chinese, Korea
 
 - **Save stars and notes**: manual saves on the load and save pages can be starred and given a short note to tell them apart; stars and notes live in the mod's own file, never in your saves. Stars and notes belong to the save: when a new save is written into a slot, that slot's old star and note are cleared. Overwriting a starred save asks for confirmation once more. Uninstalling the mod deletes them too.
 
-- **50 manual save slots**: manual saves go from 20 to 50 slots. Change the count anywhere from 20 to 99 with 手动存档数 (manual save slots) on the 设置 (Settings) tab; it applies the next time you open the load or save page. After lowering it or uninstalling, the extra saves no longer appear in the game's list, but the files stay and show up again when you raise it back or reinstall.
+- **Manual save slots** in Settings defaults to 100 on a fresh install with game version 1.0.6001.5. Updates keep your existing setting. Enter 20–100. The change applies the next time you open the load or save page. Lowering the count hides extra saves until you raise it again.
 
-- **Save features**: 存档功能 (save features) on the 设置 (Settings) tab is on by default. Turn it off to get the game's own saving back: no saving anywhere in the story, 20 slots on the load/save pages, no sort button, stars or notes. Saves in slot 21+ and your stars and notes are kept and come back when you turn it on again.
+- **Save features** is on by default. Save during stories, set the manual slot count, sort saves and add stars or notes. Turning this off restores the game's slot count and hides the mod buttons. Your saves, stars and notes are kept.
 
 - **Dialogue text size**: 对白文字大小 (dialogue text size) on the 设置 (Settings) tab enlarges the text in the story dialogue box to 115%, 130% or 150% (the large narration in the middle of the screen stays as it is). It only scales the text when it is laid out and does not change the game's settings; with another mod that enlarges text, the two add up, so turn on just one.
 
@@ -107,7 +107,7 @@ The in-game panel is available in Simplified Chinese, Traditional Chinese, Korea
 
 ## Install
 
-Built and tested on the Steam release, build 26237817.
+Built and tested on the Steam release, build 27412509.
 
 1. Download the latest `ZhaoHuoSystem-v*.zip` from [Releases](https://github.com/Toufff/zhaohuo-system/releases) and extract it to any folder.
 2. Close the game and double-click `install.bat`.

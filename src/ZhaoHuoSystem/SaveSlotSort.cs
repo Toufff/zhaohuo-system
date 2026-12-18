@@ -43,7 +43,8 @@ internal sealed class SaveSlotSort(ManualLogSource log) : IDisposable
         if (R.Field(panel, "_saveSlots") is not Array slots || slots.Length < 2) return;
         var list = slots.Cast<MonoBehaviour>().Where(slot => slot != null).ToList();
         int Number(MonoBehaviour slot) => int.TryParse(R.Field<string>(slot, "_slot", ""), out int n) ? n : int.MaxValue;
-        long Saved(MonoBehaviour slot) => R.Field(slot, "_currentData") is GameSave data ? data.TimeTick : long.MinValue;
+        // F128: both the old GameSave and the new SaveSlotSummary carry TimeTick.
+        long Saved(MonoBehaviour slot) => R.Field(R.Field(slot, "_currentData"), "TimeTick", long.MinValue);
         bool Starred(MonoBehaviour slot) => IsFavourite?.Invoke(R.Field<string>(slot, "_slot", "")) == true;
         var ordered = ModeOf(panel) switch
         {

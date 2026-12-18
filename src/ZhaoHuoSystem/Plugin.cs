@@ -29,7 +29,7 @@ using UnityEngine.SceneManagement;
 namespace ZhaoHuoSystem;
 
 [DefaultExecutionOrder(-32000)]
-[BepInPlugin("local.zhaohuo.system", "赵活系统", "0.3.53")]
+[BepInPlugin("local.zhaohuo.system", "赵活系统", "0.3.54")]
 public sealed class Plugin : BaseUnityPlugin
 {
     internal static Plugin? Instance;
@@ -46,8 +46,9 @@ public sealed class Plugin : BaseUnityPlugin
     /// notes) on, or the game's own saving. Nothing stored is removed either way.</summary>
     internal bool SaveFeatures = true;
     private bool storySavesSetting = true;
-    /// <summary>Manual slots the pages show and 跳转 offers: the chosen count, or the game's 20 with 存档功能 off.</summary>
-    internal int ShownSlots => SaveFeatures ? SaveSlots : ToolWindow.MinSaveSlots;
+    /// <summary>Manual slots the pages show and 跳转 offers. With 存档功能 off use the native count (20 on older builds).</summary>
+    internal int ShownSlots => SaveFeatures ? SaveSlots :
+        R.Property(SaveSystem.Instance, "ManualSlotCount") is int native && native > 0 ? native : ToolWindow.MinSaveSlots;
     internal BranchNotice Branches = null!;
     private CombatResult combatResult = null!;
     private DuelSpeedButtons speedButtons = null!;
@@ -115,10 +116,10 @@ public sealed class Plugin : BaseUnityPlugin
         var managed = Path.Combine(Paths.GameRootPath, "Mortal_Data", "Managed");
         var expected = new Dictionary<string, string>
         {
-            ["Mortal.Core.dll"] = "093EF965BBCCF3C9EF543C51C1D9AF61B8B9CAE93BB8EBE8D8F58ACDAB12D922",
-            ["Mortal.Story.dll"] = "320F77D0B2CEE562420EC44FCD244E20CB7E007A6F8AFF7275567015EEC2310F",
-            ["Mortal.Free.dll"] = "BC03FA8DDB8FF92BEE2D5BF7A80E5D9AEAFB640B7DADC40B2D1ECE44180BA731"
-            ,["Fungus.dll"] = "16DCD300966F3CB747E693B3BD7996AD6C36303B9112B81F9696D2B4C8BC0114"
+            ["Mortal.Core.dll"] = "3890E3F9C7678DADBC5D0564D9FC39C518F77D0580D66FC4C90797BB8C5C50EE",
+            ["Mortal.Story.dll"] = "43AC768AE5350B46A135437610AAE94898F9B3398EA7013C718DB39E46DF0F56",
+            ["Mortal.Free.dll"] = "966BCDCB3A4654E4688A2717975DD62A9FABA41BA7222BC6A99BA6A580514AA1"
+            ,["Fungus.dll"] = "BCB6D47EB31DEDC5D23D0DA281E0835AF0F939F30B64A39AAE7D5F6DAB96CAD2"
         };
         // Diagnostics only. Game updates are mostly small fixes that leave the mod working, so nothing is switched off here;
         // a patch that no longer fits is skipped on its own (PatchEach) and the rest keep working.
@@ -161,7 +162,7 @@ public sealed class Plugin : BaseUnityPlugin
         unlimited = new RoundUnlimited(Logger, () => roundSkip.Button);
         // Saving anywhere in stories (F71); on by default, with no settings row, only this entry to switch it off.
         var storySaves = Config.Bind("工具", "剧情中随时存档", true, "剧情中任何时候都能用游戏自带的存档；存下的是当前这段剧情开头的状态，读档从这段开头重播。");
-        var saveFeatures = Config.Bind("工具", "存档功能", true, "本模组的存档相关功能：剧情中随时存档、更多手动存档格、存档排序、收藏和备注。关闭后都按原版：读档、存档页只显示 20 格，第 21 格以后的存档、收藏和备注都保留，重新打开即恢复。");
+        var saveFeatures = Config.Bind("工具", "存档功能", true, "剧情中随时存档、手动存档数、排序、收藏和备注。关闭后恢复游戏原有的存档格数，隐藏模组按钮。切换开关不会删除存档、收藏或备注。");
         SaveFeatures = saveFeatures.Value; storySavesSetting = storySaves.Value;
         Segments = new SegmentSaves(Logger, Path.Combine(diagnostics, "segment-save-check.txt"), Path.Combine(diagnostics, "segment-save-music.txt")) { Enabled = storySaves.Value && SaveFeatures };
         // 剧情回顾 (F84): branch scripts' copies kept as they start, written into an empty slot from the panel.
@@ -198,7 +199,8 @@ public sealed class Plugin : BaseUnityPlugin
         SaveSort.SaveMode = Mathf.Clamp(saveSort.Value, 0, SaveSlotSort.Modes.Length - 1);
         SaveSort.LoadMode = Mathf.Clamp(loadSort.Value, 0, SaveSlotSort.Modes.Length - 1);
         SaveSort.Changed = (save, mode) => { if (save) saveSort.Value = mode; else loadSort.Value = mode; };
-        var saveSlots = Config.Bind("界面", "手动存档数", 50, "读档、存档页的手动存档格数，20–99（游戏原为 20），面板「设置」里也能改。超过 20 号的存档在卸载模组后不在游戏的存档列表里显示，文件仍在，「最近存档」照常可读。改后下次打开读档、存档页时生效。");
+        int defaultSlots = typeof(SaveSystem).GetProperty("ManualSlotCount") != null ? ToolWindow.MaxSaveSlots : 50;
+        var saveSlots = Config.Bind("界面", "手动存档数", defaultSlots, "可直接输入 20–100，下次打开读档或存档页时生效。调小只会隐藏多出的存档，调回即可看到。");
         SaveSlots = Mathf.Clamp(saveSlots.Value, ToolWindow.MinSaveSlots, ToolWindow.MaxSaveSlots);
         // Stars and notes live beside the logs, never in a save (F50). A file that cannot be read is left alone, not overwritten.
         SaveNoteStore notes;
@@ -524,7 +526,8 @@ public sealed class Plugin : BaseUnityPlugin
         SlotSetupPatch.Depth++;
         try
         {
-            for (int i = 1; i <= ShownSlots; i++)
+            int count = ShownSlots;
+            for (int i = 1; i <= count; i++)
             {
                 string slot = i.ToString("000", CultureInfo.InvariantCulture);
                 var save = system.GetSaveData(slot);
@@ -547,7 +550,7 @@ public sealed class Plugin : BaseUnityPlugin
     {
         var system = SaveSystem.Instance;
         var scenes = SceneController.Instance;
-        if (system == null || scenes == null) return OperationResult.Fail(L.Text("存档系统未就绪"));
+        if (system == null || scenes == null || !MissionCheck<MissionManagerData>.Available) return OperationResult.Fail(L.Text("存档系统未就绪"));
         if (scenes.IsPrepare || scenes.IsLoading) return OperationResult.Fail(L.Text("正在切换场景，请稍后再试"));
         GameSave? save = direct ? DirectSave(target) : target.Save != null ? Copy(target.Save) : target.Node != null ? Review.Read(target.Node) : null;
         if (save == null) return OperationResult.Fail(L.Text(direct ? "当前进度读不出来" : "节点文件读不出来"));
@@ -564,7 +567,7 @@ public sealed class Plugin : BaseUnityPlugin
         SoundManager.Instance?.StopMusic();
         system.LoadGameData();
         system.SaveUniverseData();
-        MissionManagerData.Instance?.UpdateCheckMissions();
+        if (MissionManagerData.Instance is { } missions) MissionCheck<MissionManagerData>.Run(missions, fromLoad: true);
         scenes.LoadCurrentScene();
         return OperationResult.Ok(L.Format("正在进入第 {0} 格", int.Parse(slot, CultureInfo.InvariantCulture)));
     }
@@ -631,13 +634,14 @@ public sealed class Plugin : BaseUnityPlugin
     /// </summary>
     internal void FitSaveSlots(MonoBehaviour panel)
     {
-        if (R.Field(panel, "_slotCount") is not int count || count == ShownSlots) return;
+        int count = ShownSlots;
+        if (R.Field(panel, "_saveSlots") is not Array slots || slots.Length == count) return;
         try
         {
-            R.Set(panel, "_slotCount", ShownSlots);
+            if (R.Field(panel, "_slotCount") is int) R.Set(panel, "_slotCount", count);
             AccessTools.Method(panel.GetType(), "CreateSlot")?.Invoke(panel, null);
             AccessTools.Method(panel.GetType(), "SetButtonNavigation")?.Invoke(panel, null);
-            Logger.LogInfo($"SAVE_SLOTS page={(panel is SaveGamePanel ? "save" : "load")} rebuilt {count}->{ShownSlots}");
+            Logger.LogInfo($"SAVE_SLOTS page={(panel is SaveGamePanel ? "save" : "load")} rebuilt {slots.Length}->{count}");
         }
         catch (Exception ex) { Logger.LogWarning("SAVE_SLOTS " + ex.GetBaseException().Message); }
     }
@@ -981,8 +985,18 @@ internal static class SaveSlotSortPatch
     private static void Opened(SaveGamePanel __instance)
     => Plugin.Instance?.SaveSort.Opened(__instance);
 }
-// More manual save slots (F51): both pages build theirs in Awake from _slotCount. A slot is just its number in the save
-// file's name (Save_021.dat), read and written by the game's own SaveSystem like the first twenty.
+// F128: newer pages both use SaveSystem.ManualSlotCount. Leave the game's setting untouched when disabled.
+[HarmonyPatch]
+internal static class ManualSlotCountPatch
+{
+    private static bool Prepare() => typeof(SaveSystem).GetProperty("ManualSlotCount")?.PropertyType == typeof(int);
+    private static System.Reflection.MethodBase TargetMethod() => AccessTools.PropertyGetter(typeof(SaveSystem), "ManualSlotCount");
+    private static void Postfix(ref int __result)
+    {
+        if (Plugin.Instance is { SaveFeatures: true } plugin) __result = plugin.SaveSlots;
+    }
+}
+// More manual save slots (F51): older pages build theirs from _slotCount in Awake.
 [HarmonyPatch]
 internal static class SaveSlotCountPatch
 {

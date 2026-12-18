@@ -1,5 +1,6 @@
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
+using ZhaoHuoSystem;
 
 internal static partial class Program
 {
@@ -108,7 +109,7 @@ internal static partial class Program
             Signature(mortalFree, "Mortal.Free", "FreeManager", "UpdateActionValue", "value");
             Has(mortalCore, "Mortal.Core", "GameDateTimeText", "_text");
             Has(mortalCore, "Mortal.Core", "MissionManagerData", "MainMissionStart", "MainMissionPosition");
-            foreach (string method in new[] { "UpdateCheckMissions", "HasAnyMissionTrigger" }) Signature(mortalCore, "Mortal.Core", "MissionManagerData", method);
+            Signature(mortalCore, "Mortal.Core", "MissionManagerData", "HasAnyMissionTrigger");
             Signature(mortalCore, "Mortal.Core", "SaveSystem", "SaveUniverseData");
             foreach (string method in new[] { "LoadStory", "LoadFree" }) Signature(mortalCore, "Mortal.Core", "SceneController", method);
             Has(mortalCore, "Mortal.Core", "SceneController", "IsPrepare", "IsLoading");
@@ -120,7 +121,7 @@ internal static partial class Program
             // builds a page's slots again from its count.
             foreach (string page in new[] { "LoadGamePanel", "SaveGamePanel" })
             {
-                Has(mortalCore, "Mortal.Core", page, "_saveSlots", "_slotCount");
+                Has(mortalCore, "Mortal.Core", page, "_saveSlots");
                 foreach (string method in new[] { "UpdateSlot", "SetButtonNavigation", "OnPanelOpen", "CreateSlot" }) Signature(mortalCore, "Mortal.Core", page, method);
             }
             foreach (string slot in new[] { "LoadSlotPanel", "SaveSlotPanel" }) Has(mortalCore, "Mortal.Core", slot, "_slot", "_currentData");
@@ -129,7 +130,7 @@ internal static partial class Program
             // 天命点 after a 收集 unlock: the panel that shows the total and its own recount.
             Signature(mortalCore, "Mortal.Core", "FateAwardPanel", "UpdateData");
             // 跳过本旬 one point at a time: the check a story's return to the map runs, and the story scene steps around it.
-            Signature(mortalCore, "Mortal.Core", "MissionManagerData", "UpdateCheckMissions");
+            MissionSignature(mortalCore);
             Signature(mortalCore, "Mortal.Core", "MissionManagerData", "HasAnyMissionTrigger");
             // 剧情回顾 (F84): the slot's own file name, the main mission's description and a date to name a node by.
             Signature(mortalCore, "Mortal.Core", "SaveSystem", "GetSaveDataFile", "name");
@@ -180,8 +181,7 @@ internal static partial class Program
             foreach (string slot in new[] { "LoadSlotPanel", "SaveSlotPanel" }) Has(mortalCore, "Mortal.Core", slot, "_slotText", "_timeText", "_button");
             Signature(mortalCore, "Mortal.Core", "SaveSystem", "GetUserFolder");
             Signature(mortalCore, "Mortal.Core", "SaveSystem", "DeleteSaveData", "slot");
-            // 手动存档数: both pages build their slots in Awake from _slotCount.
-            foreach (string page in new[] { "LoadGamePanel", "SaveGamePanel" }) { Has(mortalCore, "Mortal.Core", page, "_slotCount"); Signature(mortalCore, "Mortal.Core", page, "Awake"); }
+            foreach (string page in new[] { "LoadGamePanel", "SaveGamePanel" }) Signature(mortalCore, "Mortal.Core", page, "Awake");
         });
         Test("stat lock and raised-cap patch targets resolve by name with the injected parameter names (F108, F111, F112)", () =>
         {
@@ -195,7 +195,7 @@ internal static partial class Program
             Signature(core, "Mortal.Core", "PlayerStatManagerData", "Load", "gameSave");
             Signature(core, "Mortal.Core", "SaveSystem", "NewGameData");
             Signature(core, "Mortal.Core", "SaveSystem", "NewActGameData");
-            Signature(core, "Mortal.Core", "MissionManagerData", "UpdateCheckMissions");
+            MissionSignature(core);
         });
         Test("speed-up patch targets resolve by name with the injected parameter names (F95)", () =>
         {
@@ -244,9 +244,53 @@ internal static partial class Program
             Signature(core, "Mortal.Core", "SoundManager", "StopMusic");
             Signature(core, "Mortal.Core", "SceneController", "LoadCurrentScene");
             Has(core, "Mortal.Core", "SceneController", "IsPrepare", "IsLoading", "Instance");
-            Signature(core, "Mortal.Core", "MissionManagerData", "UpdateCheckMissions");
+            MissionSignature(core);
             Has(core, "Mortal.Core", "GameSave", "StartStoryScript", "CurrentScene", "CurrentYear", "CurrentMonth", "CurrentStage", "MainMission", "RestoreData", "TimeTick");
         });
+        Test("F128 manual slots use page counts or a shared count and carry time and native tags", () =>
+        {
+            string core = Path.Combine(managed, "Mortal.Core.dll");
+            var system = Members(core, "Mortal.Core", "SaveSystem");
+            if (system.Names.Contains("ManualSlotCount"))
+                Signature(core, "Mortal.Core", "SaveSystem", "get_ManualSlotCount");
+            else
+                foreach (string page in new[] { "LoadGamePanel", "SaveGamePanel" }) Has(core, "Mortal.Core", page, "_slotCount");
+            if (system.Methods.ContainsKey("GetSaveSlotSummary"))
+            {
+                Signature(core, "Mortal.Core", "SaveSystem", "GetSaveSlotSummary", "slot");
+                Has(core, "Mortal.Core", "SaveSlotSummary", "TimeTick", "Tags");
+            }
+            if (system.Methods.ContainsKey("SetSaveTags")) Has(core, "Mortal.Core", "GameSave", "Tags");
+        });
+        Test("F129 skip checks each point as play, jumps as loads, with old zero-action guard only on legacy games", () =>
+        {
+            var modern = new Missions();
+            MissionCheck<Missions>.Run(modern, false);
+            MissionCheck<Missions>.Run(modern, false);
+            MissionCheck<Missions>.Run(modern, true);
+            Require(modern.Loads.SequenceEqual(new[] { false, false, true }) && !MissionCheck<Missions>.NeedsRoundGuard, "fromLoad");
+            var legacy = new OldMissions();
+            MissionCheck<OldMissions>.Run(legacy, false);
+            MissionCheck<OldMissions>.Run(legacy, true);
+            Require(legacy.Calls == 2 && MissionCheck<OldMissions>.NeedsRoundGuard, "legacy");
+            Require(!MissionCheck<object>.Available, "unknown signature");
+        });
+    }
+
+    private sealed class Missions
+    {
+        public readonly List<bool> Loads = new();
+        public void UpdateCheckMissions(bool fromLoad = false) => Loads.Add(fromLoad);
+    }
+    private sealed class OldMissions
+    {
+        public int Calls;
+        public void UpdateCheckMissions() => Calls++;
+    }
+    private static void MissionSignature(string core)
+    {
+        var signatures = Members(core, "Mortal.Core", "MissionManagerData").Methods["UpdateCheckMissions"];
+        Require(signatures.Count == 1 && signatures[0] is [] or ["fromLoad"], "UpdateCheckMissions signature");
     }
 
     private sealed class TypeMembers

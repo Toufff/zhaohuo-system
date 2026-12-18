@@ -158,10 +158,11 @@ internal sealed class SegmentSaves(ManualLogSource log, string checkFile, string
     }
 
     /// <summary>A save was loaded: the next story script is compared with what that save wrote, if it was one of these.</summary>
-    public void Loaded() { justLoaded = true; roundCheck = true; }
+    // Newer games skip the time advance themselves on a Story load, but still refresh mission state.
+    public void Loaded() { justLoaded = true; roundCheck = MissionCheck<MissionManagerData>.NeedsRoundGuard; }
     public void SceneChanged() { nativeOpen = false; roundCheck = false; }
     /// <summary>
-    /// F108: a load runs the game's mission check (MissionManagerData.UpdateCheckMissions) before entering the save's
+    /// F108: on older builds a load runs the game's mission check (MissionManagerData.UpdateCheckMissions) before entering the save's
     /// scene, and that check starts the next 旬 whenever no action is left. A story entered from the map with the last
     /// action is saved here with none left, so loading it moved the time on and set the main mission's start (empty)
     /// as the script, and the story scene then waited on 「读取中」 for good. Right after a load into a story with no

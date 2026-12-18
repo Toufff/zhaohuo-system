@@ -83,7 +83,7 @@ internal sealed class RoundUnlimited(ManualLogSource log, Func<Button?> skip) : 
         log.LogInfo($"ROUND_UNLIMITED on time={p.GameTime.Year}/{p.GameTime.Month}/{p.GameTime.Stage} actions={p.CurrentActionCount}");
     }
 
-    /// <summary>Back at the title, nothing carries over to whatever is loaded next.</summary>
+    /// <summary>Back at the title or loading progress, nothing carries over to the next timeline.</summary>
     public static void Reset() => round = null;
 
     public void Dispose()
@@ -91,6 +91,13 @@ internal sealed class RoundUnlimited(ManualLogSource log, Func<Button?> skip) : 
         if (button != null) UnityEngine.Object.Destroy(button.gameObject);
         if (font != null) UnityEngine.Object.Destroy(font);
     }
+}
+
+// A review jump or an in-game load can revisit the same calendar date without going through the title.
+[HarmonyPatch(typeof(PlayerStatManagerData), nameof(PlayerStatManagerData.Load))]
+internal static class RoundUnlimitedLoadPatch
+{
+    private static void Prefix() => RoundUnlimited.Reset();
 }
 
 // While switched on, the round's action points are not spent: every spend goes through GameStat.AddValue with a negative

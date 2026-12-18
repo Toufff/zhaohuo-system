@@ -121,6 +121,9 @@ internal static class StatPausePatch
 internal static class SlotSetupPatch
 {
     internal static int Depth;
+    // F128: the old lightweight copy has no native tags. Let tag-aware pages read their own data,
+    // including on builds where the game now caches a SaveSlotSummary itself.
+    private static bool Prepare() => typeof(GameSave).GetField("Tags") == null;
     private static IEnumerable<MethodBase> TargetMethods()
         => new[] { typeof(SaveSlotPanel), typeof(LoadSlotPanel), typeof(AutoSaveSlotPanel), typeof(RecentSaveSlotPanel) }.Select(type => (MethodBase)AccessTools.Method(type, "Setup"));
     private static void Prefix() => Depth++;
